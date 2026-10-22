@@ -34,7 +34,7 @@ func TestRegistryDefinitionsAreCompleteAndUnique(t *testing.T) {
 }
 
 func TestRegistryGroupings(t *testing.T) {
-	if fmt.Sprint(DistributorNames()) != "[mouser digikey ti farnell]" {
+	if fmt.Sprint(DistributorNames()) != "[mouser digikey ti farnell jlcpcb]" {
 		t.Fatalf("distributors = %v", DistributorNames())
 	}
 	if fmt.Sprint(ManufacturerNames()) != "[microchip]" {
@@ -43,10 +43,10 @@ func TestRegistryGroupings(t *testing.T) {
 	if fmt.Sprint(AutoSelectableNames()) != "[mouser digikey ti farnell]" {
 		t.Fatalf("auto-selectable = %v", AutoSelectableNames())
 	}
-	if fmt.Sprint(PricingProviderNames()) != "[mouser digikey ti farnell microchip]" {
+	if fmt.Sprint(PricingProviderNames()) != "[mouser digikey ti farnell microchip jlcpcb]" {
 		t.Fatalf("pricing providers = %v", PricingProviderNames())
 	}
-	if fmt.Sprint(AllNames()) != "[digikey ecb farnell microchip mouser openai ti]" {
+	if fmt.Sprint(AllNames()) != "[digikey ecb farnell jlcpcb microchip mouser openai ti]" {
 		t.Fatalf("all names = %v", AllNames())
 	}
 }
@@ -75,15 +75,14 @@ func TestRegistryServiceDefinitionsHaveNoRuntime(t *testing.T) {
 	}
 }
 
-func TestEvidenceOnlyProvidersAreNeverAutoSelected(t *testing.T) {
-	definition, exists := ByName("microchip")
-	if !exists {
-		t.Fatal("microchip must be registered")
-	}
-	if definition.AutoSelect {
-		t.Fatal("evidence-only providers must require explicit selection")
-	}
-	if definition.NewRuntime == nil {
-		t.Fatal("microchip must offer a pricing-pipeline runtime")
+func TestSpecializedProvidersAreNeverAutoSelected(t *testing.T) {
+	for _, name := range []string{"microchip", "jlcpcb"} {
+		definition, exists := ByName(name)
+		if !exists || definition.NewRuntime == nil {
+			t.Fatalf("%s must be registered with a pricing-pipeline runtime", name)
+		}
+		if definition.AutoSelect {
+			t.Fatalf("%s must require explicit selection", name)
+		}
 	}
 }

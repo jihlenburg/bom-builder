@@ -89,6 +89,11 @@ completed work is recorded in `TASKS.md` and `LOGBOOK.md`.
 
 ## Provider adapters
 
+- [x] JLCPCB Parts API adapter, explicit `--providers jlcpcb`, transactional
+      MPN catalog sync, C-code/stock/library metadata, and review-required
+      component-cost estimates with an explicitly confirmed currency
+- [ ] Verify JLCPCB live after Parts API approval; confirm account currency,
+      catalog pagination, current response shapes, and assembly order limits
 - [x] Provider registry: every provider declared once in
       `internal/provider/registry.go` (construction, discovery, health,
       selection, capability lists), with the full add-a-provider checklist

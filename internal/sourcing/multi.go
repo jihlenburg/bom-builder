@@ -110,9 +110,21 @@ func (resolver *MultiResolver) Lookup(
 			continue
 		}
 		output.CandidateCount += provider.result.CandidateCount
+		// Some catalogs return several orderable C-codes for one MPN. Keep
+		// every candidate so a later human approval can pin a specific SKU.
+		output.Offers = append(output.Offers, provider.result.Offers...)
 		if provider.result.Offer != nil {
 			offer := *provider.result.Offer
-			output.Offers = append(output.Offers, offer)
+			found := false
+			for _, candidate := range provider.result.Offers {
+				if candidate.Provider == offer.Provider && candidate.DistributorPartNumber == offer.DistributorPartNumber {
+					found = true
+					break
+				}
+			}
+			if !found {
+				output.Offers = append(output.Offers, offer)
+			}
 			if provider.result.Status == "priced" &&
 				offer.SelectedPlan != nil &&
 				offer.SelectedPlan.StockVerified &&

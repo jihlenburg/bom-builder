@@ -53,6 +53,16 @@ type Offer struct {
 	PriceBreaks            []PriceBreak  `json:"price_breaks,omitempty"`
 	CandidatePlan          *PurchasePlan `json:"candidate_plan,omitempty"`
 	SelectedPlan           *PurchasePlan `json:"selected_plan,omitempty"`
+	Assembly               *AssemblyInfo `json:"assembly,omitempty"`
+}
+
+// AssemblyInfo describes an assembly-only library offer. Component estimates
+// exclude PCB fabrication, feeder loading, placement, shipping and taxes.
+type AssemblyInfo struct {
+	LibraryType  string `json:"library_type"`
+	Eligible     *bool  `json:"eligible,omitempty"`
+	Package      string `json:"package,omitempty"`
+	PricingScope string `json:"pricing_scope"`
 }
 
 // SourcedPart combines one demand with its provider outcome.

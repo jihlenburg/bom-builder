@@ -172,3 +172,18 @@ func TestOptimizerNeverMixesCurrencies(t *testing.T) {
 		t.Fatal("mixed-currency family should fail")
 	}
 }
+
+func TestOptimizerHonorsFinitePriceRangeAfterOrderRounding(t *testing.T) {
+	stock := 1000
+	family := PurchaseFamily{ID: "bounded", AvailableQuantity: &stock, OrderMultiple: 10,
+		PriceBreaks: []PriceBreak{{Quantity: 1, MaximumQuantity: 9, UnitPrice: decimal(t, "0.01"), Currency: "USD"}}}
+	plan, err := OptimizePurchaseFamilies(5, []PurchaseFamily{family})
+	if err != nil || plan != nil {
+		t.Fatalf("rounded quantity exceeded price range: %+v %v", plan, err)
+	}
+	family.OrderMultiple = 1
+	plan, err = OptimizePurchaseFamilies(5, []PurchaseFamily{family})
+	if err != nil || plan == nil || plan.PurchasedQuantity != 5 {
+		t.Fatalf("valid range rejected: %+v %v", plan, err)
+	}
+}

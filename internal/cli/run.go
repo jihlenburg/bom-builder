@@ -132,6 +132,7 @@ func runCapabilities(args []string, stdout io.Writer) int {
 			"price",
 			"providers list",
 			"providers check",
+			"providers sync",
 			"resolutions approve",
 			"resolutions history",
 			"resolutions list",
@@ -190,11 +191,14 @@ func runProviders(args []string, stdout io.Writer) int {
 	if len(remaining) > 0 && remaining[0] == "check" {
 		return runProviderCheck(remaining[1:], stdout, pretty)
 	}
+	if len(remaining) > 0 && remaining[0] == "sync" {
+		return runProviderSync(remaining[1:], stdout, pretty)
+	}
 	return emitError(
 		stdout,
 		"providers",
 		"INVALID_ARGUMENT",
-		"expected: providers list|check",
+		"expected: providers list|check|sync",
 		contract.ExitInput,
 		pretty,
 	)

@@ -12,6 +12,7 @@ import (
 	"github.com/jihlenburg/bom-builder/internal/contract"
 	"github.com/jihlenburg/bom-builder/internal/provider/digikey"
 	"github.com/jihlenburg/bom-builder/internal/provider/farnell"
+	"github.com/jihlenburg/bom-builder/internal/provider/jlcpcb"
 	"github.com/jihlenburg/bom-builder/internal/provider/microchip"
 	"github.com/jihlenburg/bom-builder/internal/provider/mouser"
 	"github.com/jihlenburg/bom-builder/internal/provider/ti"
@@ -54,6 +55,8 @@ type Definition struct {
 	Capability func() contract.ProviderCapability
 	// LiveCheck performs one bounded health probe; nil when none exists.
 	LiveCheck func(context.Context, contract.ProviderCapability) contract.ProviderCapability
+	// SyncCatalog explicitly downloads a provider's MPN index, when needed.
+	SyncCatalog func(context.Context, contract.ProviderCapability) contract.ProviderCapability
 }
 
 // definitions is the deterministic provider order used across discovery,
@@ -171,6 +174,30 @@ func definitions() []Definition {
 			},
 			Capability: microchipCapability,
 			LiveCheck:  checkMicrochip,
+		},
+		{
+			Name: "jlcpcb",
+			Kind: "distributor",
+			// Assembly-only offers require explicit selection.
+			AutoSelect: false,
+			NewRuntime: func() (*Runtime, error) {
+				client, err := jlcpcb.NewFromEnvironment()
+				if err != nil {
+					return nil, err
+				}
+				path, err := jlcpcb.CatalogPath()
+				if err != nil {
+					return nil, err
+				}
+				resolver, err := jlcpcb.NewResolver(client, path)
+				if err != nil {
+					return nil, &internalRuntimeError{cause: err}
+				}
+				return &Runtime{Name: "jlcpcb", Resolver: resolver, RequestCount: client.RequestCount}, nil
+			},
+			Capability:  jlcpcbCapability,
+			LiveCheck:   checkJLCPCB,
+			SyncCatalog: syncJLCPCB,
 		},
 		{
 			Name: "ecb",

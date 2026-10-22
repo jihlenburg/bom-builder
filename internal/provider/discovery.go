@@ -135,6 +135,19 @@ func farnellCapability() contract.ProviderCapability {
 	return capability
 }
 
+func jlcpcbCapability() contract.ProviderCapability {
+	capability := distributorCapability("jlcpcb",
+		envSet("JLCPCB_APP_ID") && envSet("JLCPCB_ACCESS_KEY") && envSet("JLCPCB_SECRET_KEY"),
+		contract.ProviderDetails{Implementation: "native_go", AuthenticationRequired: boolPointer(true),
+			Currency: strings.ToUpper(strings.TrimSpace(os.Getenv("JLCPCB_PRICE_CURRENCY")))})
+	capability.Implemented = true
+	capability.Status = "unconfigured"
+	if capability.Configured {
+		capability.Status = "ready"
+	}
+	return capability
+}
+
 func distributorCapability(
 	name string,
 	configured bool,

@@ -11,3 +11,29 @@ func TestDigiKeyAdapterVersionExcludesLegacyZeroStockEntries(t *testing.T) {
 		t.Fatalf("Digi-Key adapter version = %q, want zero-stock-safe v2", version)
 	}
 }
+
+func TestJLCPCBContextSeparatesAccountCurrencyAndCatalogButNotSecrets(t *testing.T) {
+	context := map[string]string{
+		"JLCPCB_APP_ID": "test-app", "JLCPCB_PRICE_CURRENCY": "USD",
+		"BOM_BUILDER_JLCPCB_API_BASE_URL": "https://open.jlcpcb.com",
+		"BOM_BUILDER_JLCPCB_CATALOG_DB":   "",
+	}
+	for key, value := range context {
+		t.Setenv(key, value)
+	}
+	t.Setenv("JLCPCB_ACCESS_KEY", "test-access")
+	t.Setenv("JLCPCB_SECRET_KEY", "test-secret")
+	original := ProviderContextHash("jlcpcb")
+	t.Setenv("JLCPCB_ACCESS_KEY", "")
+	t.Setenv("JLCPCB_SECRET_KEY", "")
+	if ProviderContextHash("jlcpcb") != original {
+		t.Fatal("offline cache context depends on credentials")
+	}
+	for key, value := range context {
+		t.Setenv(key, "different")
+		if ProviderContextHash("jlcpcb") == original {
+			t.Fatalf("cache context ignores %s", key)
+		}
+		t.Setenv(key, value)
+	}
+}

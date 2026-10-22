@@ -1,5 +1,39 @@
 # Logbook
 
+## 2026-10-21 (JLCPCB assembly-library source)
+
+- Added the native JLCPCB Parts API provider, selected explicitly with
+  `--providers jlcpcb` or included in a named provider list. Automatic
+  supplier selection remains unchanged. JLCPCB-only runs require no other
+  supplier credentials and never fall back to another catalog.
+- Implemented the published JOP HMAC signing protocol, bounded responses,
+  retries with new signatures, cancellation, sanitized errors, and redirect
+  refusal. Added `providers sync --providers jlcpcb` to build a transactional
+  SQLite MPN-to-C-code index; failed, cancelled, or incomplete updates preserve
+  the previous index. Direct C-code lookups bypass the index.
+- Compared request paths and response fields with the supplied JLCPCB business
+  SDK `1.0.6-SNAPSHOT`, built 2026-08-21 (SHA-256
+  `e7327a48b03c39c682b81804afaea2685683b2f855fc70e450e6c7aa7ba2e1e6`).
+  Its detail response uses a list directly under `data` and adds manufacturer
+  brand `componentBrandEn`; both this form and the older PDF's wrapped list
+  are supported. The JAR is neither vendored nor a runtime dependency.
+- Retained C-codes, stock, manufacturer brand when supplied, package,
+  assembly eligibility, library type, and finite price-range bounds. The API
+  models omit currency and order constraints: prices require an explicitly
+  confirmed `JLCPCB_PRICE_CURRENCY`, and component-only cost estimates remain
+  review-required until an exact C-code approval is recorded. Assembly fees
+  are excluded. Missing eligibility and package/manufacturer mismatches
+  cannot produce a selectable candidate plan.
+- Registered discovery, health, cache identity, schemas, and resolution
+  provider selection. Multi-provider sourcing now retains every C-code
+  candidate so human approvals can pin a non-leading library entry.
+- Verified the published signing example, SDK/PDF response shapes, exclusive
+  provider selection, credential-free cache reuse, atomic sync rollback,
+  response limits, retries, and bounded prices with mocked fixtures.
+  `make check` passed: full unit/race suites, vet, Windows cross-build/vet,
+  and the native build. Live Parts API verification remains pending account
+  approval; no production stock or pricing calls were made.
+
 ## 2026-08-14 (Code-review remediation: trust and pricing invariants)
 
 - Replaced the checkout-local `.env` denylist with an explicit allowlist of

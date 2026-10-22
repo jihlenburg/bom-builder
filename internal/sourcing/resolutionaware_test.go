@@ -73,6 +73,30 @@ func demandFor(part string) procurement.Demand {
 	}
 }
 
+func TestPinnedJLCPCBResolutionCanSelectNonLeadingLibraryCandidate(t *testing.T) {
+	store := testStoreWithResolution(t, resolutions.Replacement{
+		Manufacturer: "Texas Instruments", PartNumber: "TMP421AQDCNRQ1", Provider: "jlcpcb", ProviderSKU: "C1003",
+	})
+	first := procurement.Offer{Provider: "jlcpcb", DistributorPartNumber: "C1002", ReviewRequired: true,
+		CandidatePlan: &procurement.PurchasePlan{PurchasedQuantity: 10, StockVerified: true}}
+	second := first
+	second.DistributorPartNumber = "C1003"
+	multi, err := NewMultiResolver([]ProviderResolver{{Name: "jlcpcb", Resolver: &fakeInner{result: procurement.SourcedPart{
+		Status: "review", Offer: &first, Offers: []procurement.Offer{first, second}, CandidateCount: 2,
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := NewResolutionAware(store, multi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := resolver.Lookup(context.Background(), demandFor("TMP421-Q1"))
+	if err != nil || result.Status != "priced" || result.Offer == nil || result.Offer.DistributorPartNumber != "C1003" || len(result.Offers) != 2 || !result.Resolution.ReviewLifted {
+		t.Fatalf("pinned candidate lost: %+v %v", result, err)
+	}
+}
+
 func TestPassthroughWithoutResolution(t *testing.T) {
 	store := testStoreWithResolution(t, resolutions.Replacement{
 		Manufacturer: "Texas Instruments",

@@ -80,6 +80,7 @@ Commands:
   serve                    Serve the local web UI for approved resolutions
   providers list           Report safe provider configuration facts
   providers check          Run configuration or bounded live checks
+  providers sync           Refresh an assembly provider's MPN catalog
   resolutions <subcommand> Record and audit human-approved part resolutions
   schema <target>          Return a public JSON Schema
 
@@ -206,6 +207,20 @@ Example:
   bom-builder providers list [--pretty]
   bom-builder providers check [--providers <all|list>]
     [--live] [--deadline <duration>] [--pretty]
+  bom-builder providers sync --providers jlcpcb [--deadline <duration>] [--pretty]
+`,
+	"providers sync": `Usage:
+  bom-builder providers sync --providers jlcpcb [--deadline <duration>] [--pretty]
+
+Download JLCPCB's MPN-to-C-code index with approved Parts API credentials.
+Default deadline: 30m (range 1s to 24h). Failed updates preserve the old catalog.
+Refresh at least every 24 hours before MPN lookups. Direct C-code lookups
+do not need this index. Stock and price details use the normal lookup cache;
+use --cache-policy refresh on lookup/price to request fresh detail data.
+
+JLCPCB is selected explicitly with --providers jlcpcb. Its results require
+review of manufacturer identity and assembly order constraints. Optional
+JLCPCB_PRICE_CURRENCY enables component-cost estimates; assembly fees are excluded.
 `,
 	"providers list": `Usage:
   bom-builder providers list [--pretty]

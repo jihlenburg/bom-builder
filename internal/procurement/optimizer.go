@@ -19,9 +19,10 @@ const defaultManufacturingPreferenceBasisPoints = 50 // 0.50%
 
 // PriceBreak is one exact unit-price threshold.
 type PriceBreak struct {
-	Quantity  int           `json:"quantity"`
-	UnitPrice money.Decimal `json:"unit_price"`
-	Currency  string        `json:"currency"`
+	Quantity        int           `json:"quantity"`
+	MaximumQuantity int           `json:"maximum_quantity,omitempty"`
+	UnitPrice       money.Decimal `json:"unit_price"`
+	Currency        string        `json:"currency"`
 }
 
 // PurchaseFamily describes one independently orderable packaging family.
@@ -218,6 +219,9 @@ func validateFamily(family PurchaseFamily) error {
 		if priceBreak.Quantity < 1 {
 			return errors.New("price-break quantity must be positive")
 		}
+		if priceBreak.MaximumQuantity < 0 || priceBreak.MaximumQuantity > 0 && priceBreak.MaximumQuantity < priceBreak.Quantity {
+			return errors.New("price-break maximum quantity must cover its starting quantity")
+		}
 		if priceBreak.UnitPrice.Micros() <= 0 {
 			return errors.New("unit price must be positive")
 		}
@@ -250,6 +254,9 @@ func purchaseLegFromFamily(family PurchaseFamily, quantity int) (*PurchaseLeg, e
 			return nil, err
 		}
 		if family.AvailableQuantity != nil && purchased > *family.AvailableQuantity {
+			continue
+		}
+		if priceBreak.MaximumQuantity > 0 && purchased > priceBreak.MaximumQuantity {
 			continue
 		}
 		extended, err := priceBreak.UnitPrice.MulInt(purchased)

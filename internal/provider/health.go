@@ -12,6 +12,7 @@ import (
 	"github.com/jihlenburg/bom-builder/internal/contract"
 	"github.com/jihlenburg/bom-builder/internal/provider/digikey"
 	"github.com/jihlenburg/bom-builder/internal/provider/farnell"
+	"github.com/jihlenburg/bom-builder/internal/provider/jlcpcb"
 	"github.com/jihlenburg/bom-builder/internal/provider/microchip"
 	"github.com/jihlenburg/bom-builder/internal/provider/mouser"
 	"github.com/jihlenburg/bom-builder/internal/provider/ti"
@@ -327,6 +328,10 @@ func selectedNames(names []string) (map[string]struct{}, error) {
 }
 
 func providerErrorCode(err error) string {
+	var jlcpcbError *jlcpcb.Error
+	if errors.As(err, &jlcpcbError) {
+		return strings.ToUpper(jlcpcbError.Kind)
+	}
 	var mouserError *mouser.Error
 	if errors.As(err, &mouserError) {
 		return strings.ToUpper(mouserError.Kind)

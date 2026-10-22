@@ -102,6 +102,8 @@ func AdapterVersion(provider string) string {
 		return "microchip-normalized-v1"
 	case "farnell":
 		return "farnell-normalized-v1"
+	case "jlcpcb":
+		return "jlcpcb-normalized-v1"
 	default:
 		return "unknown-normalized-v1"
 	}
@@ -112,6 +114,11 @@ func ProviderContextHash(provider string) string {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	values := map[string]string{"provider": provider}
 	switch provider {
+	case "jlcpcb":
+		values["api_url"] = envDefault("BOM_BUILDER_JLCPCB_API_BASE_URL", "https://open.jlcpcb.com")
+		values["catalog_db"] = envValue("BOM_BUILDER_JLCPCB_CATALOG_DB")
+		values["app_id_hash"] = hashText(envValue("JLCPCB_APP_ID"))
+		values["currency"] = strings.ToUpper(envValue("JLCPCB_PRICE_CURRENCY"))
 	case "mouser":
 		values["api_url"] = envValue("BOM_BUILDER_MOUSER_API_URL")
 	case "digikey":

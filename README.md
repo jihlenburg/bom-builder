@@ -22,6 +22,9 @@ Latest release: `v3.0.1`
   reference quotes
 - Credential-free Microchip factory evidence (availability and lifecycle,
   no pricing, always review-required)
+- Explicit JLCPCB assembly-library sourcing and catalog sync, with C-codes,
+  stock, library type, and review-required component-cost estimates
+  (approved Parts API credentials required; live verification pending)
 - Datasheet and product links, with verified HTTPS-only PDF downloads
 - Stock-aware resistor, capacitor, and inductor alternatives with a
   field-by-field compatibility matrix
@@ -134,7 +137,8 @@ binary floating-point approximations. An offer becomes `selected_plan` only
 when the MPN is exact and reported stock covers the purchase quantity.
 Non-exact candidates remain review-required.
 
-`--providers auto` uses every configured native provider. Exclusions narrow
+`--providers auto` uses configured Mouser, Digi-Key, TI, and Farnell providers.
+JLCPCB and Microchip require explicit selection. Exclusions narrow
 that automatic set: `--providers -ti` (or `auto,-ti`) means "auto without
 TI". With an explicit list (`--providers mouser,digikey`), simply leave the
 unwanted provider out; exclusions cannot be mixed with explicit names.
@@ -186,6 +190,76 @@ are explicit. Unreachable quotes fail the run before any provider is
 contacted (`FX_QUOTES_UNAVAILABLE`), and a selected plan in a currency the
 quotes do not cover omits the whole total with `FX_CONVERSION_FAILED`
 rather than summing a convertible subset.
+
+## JLCPCB assembly library
+
+Select only JLCPCB with `--providers jlcpcb`, or include it in an explicit
+list such as `--providers mouser,jlcpcb`. JLCPCB is never added by `auto`.
+Parts missing from its library remain unresolved; a JLCPCB-only run does
+not query another supplier.
+
+Apply for Components/Parts API access through the
+[JLCPCB API portal](https://api.jlcpcb.com). After approval, configure
+`JLCPCB_APP_ID`, `JLCPCB_ACCESS_KEY`, and `JLCPCB_SECRET_KEY` in your process
+environment or local `.env` (see `.env.example`). To enable component-cost
+estimates, also set `JLCPCB_PRICE_CURRENCY` to the ISO currency code confirmed
+for your API account. The documented responses contain no currency field;
+without this setting, stock and library evidence remain available.
+
+```bash
+# Download the MPN-to-C-code index before looking up manufacturer part numbers.
+bom-builder providers sync --providers jlcpcb --pretty
+
+# Source this design exclusively from the JLCPCB assembly library.
+bom-builder price design.json --units 100 --providers jlcpcb --pretty
+
+# Direct C-code lookup works without downloading the index.
+bom-builder lookup C1002 --manufacturer Sunlord --quantity 100 \
+  --providers jlcpcb --cache-policy refresh --pretty
+```
+
+The documented API provides a paginated library and details by C-code,
+so MPN lookup requires a local index. Sync it at least every 24 hours.
+The index lives in the platform's user cache directory under
+`bom-builder/jlcpcb-catalog-v1.sqlite3`; it stores identifiers and packages,
+not stock or prices. A failed sync preserves the previous complete index.
+Sync defaults to a 30-minute deadline; use `--deadline 2h`, for example,
+for a slower full download (maximum 24 hours). Stock and price details
+follow the normal lookup-cache policy; use `--cache-policy refresh` for
+fresh API details. Syncing the index does not invalidate cached lookups.
+
+Offers retain the C-code as `distributor_part_number` and expose
+`assembly.library_type`, `assembly.eligible`, and `assembly.package` when
+reported. The current SDK also supplies the manufacturer's brand when
+available. Order constraints such as MOQ/order multiples are absent, and
+older responses omit manufacturer identity, so every result requires review
+(exit code `3`).
+A stock-covered estimate is a `candidate_plan`, excluded from selected
+totals until a human verifies the manufacturer and order constraints and
+records an approval for the exact JLCPCB C-code through `resolutions`.
+Estimates cover components only; PCB fabrication, loading, placement,
+shipping, and taxes are excluded. LCSC stock is not used as evidence of
+JLCPCB assembly availability.
+
+`BOM_BUILDER_JLCPCB_CATALOG_DB` overrides the index path and
+`BOM_BUILDER_JLCPCB_API_BASE_URL` overrides the HTTPS API origin. These
+overrides must come from the process environment, not `.env`.
+Cache-only/offline use needs no access or secret key, but keep the same
+application ID, currency, endpoint, and catalog-path settings to match the
+original cache context.
+
+Implementation references: JLCPCB's
+[signing specification](https://api.jlcpcb.com/docs/api-request-signature)
+and public copies of its
+[library-list contract](https://github.com/mageoch/JLCPCB-MCP-Server/blob/main/docs/Get%20Component%20list.pdf)
+and [component-detail contract](https://github.com/mageoch/JLCPCB-MCP-Server/blob/main/docs/Query%20Component%20Detail%20Data%20Interface.pdf).
+The supplied Java business SDK `1.0.6-SNAPSHOT` (built 2026-08-21) confirms
+the endpoint paths and adds `componentBrandEn`; its detail response is a
+list directly under `data`, while the older PDF wraps that list in
+`componentDetailResponseVOList`. Both shapes are supported and tested.
+The implementation is native Go; Java and the SDK JAR are not runtime
+dependencies. Live behavior has not yet been verified with approved Parts
+API credentials.
 
 ## Microchip factory evidence (no pricing)
 

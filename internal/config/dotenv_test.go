@@ -87,6 +87,8 @@ func TestLoadDotEnvIgnoresKeysOutsideAllowlist(t *testing.T) {
 		"BOM_BUILDER_TI_PRODUCTS_URL",
 		"BOM_BUILDER_TI_TOKEN_URL",
 		"BOM_BUILDER_CACHE_DB",
+		"BOM_BUILDER_JLCPCB_API_BASE_URL",
+		"BOM_BUILDER_JLCPCB_CATALOG_DB",
 		"bom_builder_unrelated_lowercase",
 	}
 	var contents []byte
