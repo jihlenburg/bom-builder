@@ -1,5 +1,25 @@
 # Logbook
 
+## 2026-12-05 (Windows CI: portable JLCPCB catalog URI)
+
+- **Defect.** The Windows CI job had failed since the JLCPCB commit of
+  2026-10-22 (run 39862775333): `TestJLCPCBOnlySyncPriceAndCredentialFreeCache`,
+  `TestCatalogSyncIsAtomicAndDetectsRepeatedCursor` and
+  `TestMPNIndexAndDirectCodeLookup` reported "could not start catalog
+  update". `make check` did not show it, because it only cross-builds and
+  vets for Windows.
+- **Cause.** `openCatalog` built its SQLite URI by hand, so a Windows path
+  became `file://C:/...`. SQLite reads `C:` as the URI authority and refuses
+  the database; `sql.Open` connects lazily, so the error appeared at the first
+  transaction. `lookupcache` and `resolutions` had fixed the same fault with
+  `sqliteDSN` before the catalog was written.
+- **Fix.** The catalog uses the same `sqliteDSN` form (`file:///C:/...`).
+  `TestCatalogDSNIsPortable` pins the POSIX and the Windows rendering; it
+  failed before the fix (undefined helper) and passes after it. `make check`
+  exited 0. The Windows runner is the proof on the real platform.
+- **Open.** Three packages now carry the same helper. Moving it to one shared
+  package is a separate change.
+
 ## 2026-12-05 (Shared manufacturer matcher and visible rejected matches)
 
 - **Defect.** `bom-builder lookup MFS2323BMBCAEP --manufacturer NXP --providers mouser,digikey`

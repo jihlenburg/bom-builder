@@ -93,3 +93,17 @@ func TestMissingCatalogReadDoesNotCreateFiles(t *testing.T) {
 		t.Fatal("read created catalog directory")
 	}
 }
+
+// TestCatalogDSNIsPortable pins the Windows CI failure of 2026-10-22: the
+// catalog built its URI by hand, so "C:/..." became the URI authority
+// ("file://C:/...") and SQLite refused to open the catalog.
+func TestCatalogDSNIsPortable(t *testing.T) {
+	posix := sqliteDSN("/home/user/jlcpcb-catalog-v1.sqlite3", nil)
+	if posix != "file:///home/user/jlcpcb-catalog-v1.sqlite3" {
+		t.Fatalf("unexpected POSIX DSN: %s", posix)
+	}
+	windows := sqliteDSN("C:/Users/joern/jlcpcb-catalog-v1.sqlite3", nil)
+	if windows != "file:///C:/Users/joern/jlcpcb-catalog-v1.sqlite3" {
+		t.Fatalf("Windows path must render as file:///C:/..., got %s", windows)
+	}
+}

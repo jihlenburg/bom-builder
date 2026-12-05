@@ -47,20 +47,30 @@ func openCatalog(path string, write bool) (*sql.DB, error) {
 	} else if _, err := os.Stat(abs); err != nil {
 		return nil, catalogError("catalog is missing or unreadable")
 	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
 	query := url.Values{}
 	query.Set("mode", "ro")
 	if write {
 		query.Set("mode", "rw")
 	}
 	query.Add("_pragma", "busy_timeout(5000)")
-	u.RawQuery = query.Encode()
-	db, err := sql.Open("sqlite", u.String())
+	db, err := sql.Open("sqlite", sqliteDSN(abs, query))
 	if err != nil {
 		return nil, catalogError("could not open catalog database")
 	}
 	db.SetMaxOpenConns(1)
 	return db, nil
+}
+
+// sqliteDSN renders one absolute path as a portable SQLite file URI, as
+// lookupcache and resolutions do. A Windows drive letter must follow
+// "file:///" ("file:///C:/..."); in "file://C:/..." SQLite reads it as the
+// URI authority and refuses the database.
+func sqliteDSN(absolute string, query url.Values) string {
+	path := filepath.ToSlash(absolute)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path, RawQuery: query.Encode()}).String()
 }
 
 // SyncCatalog replaces membership in one transaction. Interrupted downloads
