@@ -83,12 +83,17 @@ func (resolver *MultiResolver) Lookup(
 		Demand: demand,
 		Offers: []procurement.Offer{},
 	}
+	type fallbackCandidate struct {
+		index  int
+		name   string
+		result procurement.SourcedPart
+	}
 	var (
 		safeOffers     []procurement.Offer
 		providerErrors []string
-		fallbacks      []procurement.SourcedPart
+		fallbacks      []fallbackCandidate
 	)
-	for _, provider := range results {
+	for index, provider := range results {
 		if provider.err != nil {
 			providerErrors = append(
 				providerErrors,
@@ -133,8 +138,32 @@ func (resolver *MultiResolver) Lookup(
 			}
 		}
 		if provider.result.Status != "priced" {
-			fallbacks = append(fallbacks, provider.result)
+			fallbacks = append(fallbacks, fallbackCandidate{
+				index:  index,
+				name:   provider.name,
+				result: provider.result,
+			})
 		}
+	}
+
+	rejectedMatches := func(selectedIndex int) []string {
+		var notes []string
+		for index, provider := range results {
+			if index == selectedIndex || provider.err != nil {
+				continue
+			}
+			code := provider.result.IssueCode
+			if code != "MANUFACTURER_MISMATCH" && code != "PART_NUMBER_MISMATCH" {
+				continue
+			}
+			message := strings.TrimSpace(provider.result.IssueMessage)
+			if message != "" {
+				notes = append(notes, fmt.Sprintf("%s: %s: %s", provider.name, code, message))
+			} else {
+				notes = append(notes, fmt.Sprintf("%s: %s", provider.name, code))
+			}
+		}
+		return notes
 	}
 
 	if len(safeOffers) > 0 {
@@ -143,7 +172,7 @@ func (resolver *MultiResolver) Lookup(
 			clearSelectedPlans(output.Offers)
 			output.Status = "unavailable"
 			output.IssueCode = rankErr.code
-			output.IssueMessage = rankErr.message
+			output.IssueMessage = appendIssues(rankErr.message, rejectedMatches(-1))
 			return output, nil
 		}
 		sort.SliceStable(ranked, func(left, right int) bool {
@@ -170,6 +199,12 @@ func (resolver *MultiResolver) Lookup(
 			output.IssueCode = "PROVIDER_DEGRADED"
 			output.IssueMessage = strings.Join(providerErrors, "; ")
 		}
+		if notes := rejectedMatches(-1); len(notes) > 0 {
+			if output.IssueCode == "" {
+				output.IssueCode = "PROVIDER_MATCH_REJECTED"
+			}
+			output.IssueMessage = appendIssues(output.IssueMessage, notes)
+		}
 		return output, nil
 	}
 
@@ -181,10 +216,11 @@ func (resolver *MultiResolver) Lookup(
 	}
 	if len(fallbacks) > 0 {
 		sort.SliceStable(fallbacks, func(left, right int) bool {
-			return fallbackRank(fallbacks[left].Status) <
-				fallbackRank(fallbacks[right].Status)
+			return fallbackRank(fallbacks[left].result.Status) <
+				fallbackRank(fallbacks[right].result.Status)
 		})
-		selected := fallbacks[0]
+		chosen := fallbacks[0]
+		selected := chosen.result
 		// No fallback outcome may carry a purchase plan: a misbehaving
 		// adapter that attached one to a non-priced result would
 		// otherwise leak it into offers, where downstream ranking
@@ -199,12 +235,8 @@ func (resolver *MultiResolver) Lookup(
 		output.Offer = selected.Offer
 		output.IssueCode = selected.IssueCode
 		output.IssueMessage = selected.IssueMessage
-		if len(providerErrors) > 0 {
-			if output.IssueMessage != "" {
-				output.IssueMessage += "; "
-			}
-			output.IssueMessage += strings.Join(providerErrors, "; ")
-		}
+		output.IssueMessage = appendIssues(output.IssueMessage, providerErrors)
+		output.IssueMessage = appendIssues(output.IssueMessage, rejectedMatches(chosen.index))
 		return output, nil
 	}
 	output.Status = "not_found"
@@ -276,6 +308,17 @@ func (resolver *MultiResolver) comparablePlans(
 		ranked = append(ranked, rankedOffer{offer: offer, price: converted})
 	}
 	return ranked, nil
+}
+
+func appendIssues(existing string, notes []string) string {
+	if len(notes) == 0 {
+		return existing
+	}
+	joined := strings.Join(notes, "; ")
+	if existing == "" {
+		return joined
+	}
+	return existing + "; " + joined
 }
 
 func clearSelectedPlans(offers []procurement.Offer) {

@@ -174,6 +174,18 @@ conversion target, a mixed-currency line reports
 cannot cover fails the line with `FX_CONVERSION_FAILED` rather than letting
 an unconvertible offer go unexamined.
 
+`--manufacturer` (and each BOM part's `manufacturer` field) is matched locally
+across Mouser, Digi-Key, and Farnell using one shared normalizer: Latin
+diacritics fold to ASCII, corporate suffixes drop out, contiguous whole-word
+runs of at least three characters match longer catalog names (such as `NXP`
+against `NXP USA Inc.` or `KOA` against `KOA Speer Electronics, Inc.`), and
+one- or two-character abbreviations (`TI`, `ST`, `ON`, `TE`) match only through
+explicit aliases. When a non-selected provider rejects a hit with
+`MANUFACTURER_MISMATCH` or `PART_NUMBER_MISMATCH`, `MultiResolver` keeps that
+rejection in `issue_message` (`provider: CODE: message`) and marks priced lines
+with `PROVIDER_MATCH_REJECTED` as a warning without changing the selected offer
+or exit code `0`.
+
 ## Currency conversion
 
 ```bash
@@ -592,6 +604,7 @@ internal/design/       design loading and validation
 internal/bom/          deterministic demand aggregation and eC-BOM export
 internal/money/        exact fixed-point decimal arithmetic
 internal/fx/           dated ECB quotes and exact currency conversion
+internal/manufacturer/ normalized manufacturer matching for distributor adapters
 internal/procurement/  normalized offers and purchase-plan optimization
 internal/provider/     provider registry, discovery, health, and adapters
 internal/lookupcache/  versioned SQLite normalized-result persistence

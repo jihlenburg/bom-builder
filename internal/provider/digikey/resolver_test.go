@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jihlenburg/bom-builder/internal/procurement"
@@ -205,14 +206,41 @@ func TestResolverPrefersCheaperStockedOverbuyAcrossPricingGroups(t *testing.T) {
 	}
 }
 
+func TestResolverAcceptsNXPDemandAgainstNXPUSAInc(t *testing.T) {
+	t.Parallel()
+	server := resolverServerForManufacturer("260", "MFS2323BMBCAEP", "NXP USA Inc.")
+	defer server.Close()
+	client := testClient(t, server)
+	resolver, err := NewResolver(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := resolver.Lookup(context.Background(), procurement.Demand{
+		PartNumber:       "MFS2323BMBCAEP",
+		Manufacturer:     "NXP",
+		RequiredQuantity: 100,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != "priced" || result.Offer == nil ||
+		result.Offer.SelectedPlan == nil ||
+		!result.Offer.SelectedPlan.StockVerified ||
+		result.Offer.Manufacturer != "NXP USA Inc." ||
+		result.Offer.AvailableQuantity == nil ||
+		*result.Offer.AvailableQuantity != 260 {
+		t.Fatalf("NXP USA Inc. offer was dropped: %#v", result)
+	}
+}
+
 func TestResolverRejectsManufacturerMismatchBeforeStockLookup(t *testing.T) {
 	t.Parallel()
-	server := resolverServer("5000", "ECA-1VHG102")
+	server := resolverServerForManufacturer("260", "MFS2323BMBCAEP", "NXP USA Inc.")
 	defer server.Close()
 	client := testClient(t, server)
 	resolver, _ := NewResolver(client)
 	result, err := resolver.Lookup(context.Background(), procurement.Demand{
-		PartNumber:       "ECA-1VHG102",
+		PartNumber:       "MFS2323BMBCAEP",
 		Manufacturer:     "Texas Instruments",
 		RequiredQuantity: 100,
 	})
@@ -221,9 +249,10 @@ func TestResolverRejectsManufacturerMismatchBeforeStockLookup(t *testing.T) {
 	}
 	if result.Status != "not_found" ||
 		result.IssueCode != "MANUFACTURER_MISMATCH" ||
+		!strings.Contains(result.IssueMessage, `"NXP USA Inc."`) ||
 		result.Offer != nil ||
 		client.RequestCount() != 2 {
-		t.Fatalf("manufacturer mismatch was not rejected early: %#v", result)
+		t.Fatalf("manufacturer mismatch was not rejected with returned maker: %#v", result)
 	}
 }
 
@@ -328,6 +357,16 @@ func TestResolverKeepsKnownShortageAheadOfReview(t *testing.T) {
 // the productdetails variation for the priced SKU, never the pricing
 // response.
 func resolverServer(stock, manufacturerPartNumber string) *httptest.Server {
+	return resolverServerForManufacturer(
+		stock,
+		manufacturerPartNumber,
+		"Panasonic Electronic Components",
+	)
+}
+
+func resolverServerForManufacturer(
+	stock, manufacturerPartNumber, manufacturerName string,
+) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch {
 		case request.URL.Path == "/v1/oauth2/token":
@@ -346,7 +385,11 @@ func resolverServer(stock, manufacturerPartNumber string) *httptest.Server {
 				`"MinimumOrderQuantity":3000}`+
 				`]}}`, stock, stock)
 		default:
-			writePricingResponse(writer, manufacturerPartNumber)
+			writePricingResponseForManufacturer(
+				writer,
+				manufacturerPartNumber,
+				manufacturerName,
+			)
 		}
 	}))
 }

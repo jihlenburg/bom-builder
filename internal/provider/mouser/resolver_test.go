@@ -5,6 +5,7 @@ package mouser
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/jihlenburg/bom-builder/internal/procurement"
@@ -140,7 +141,9 @@ func TestResolverFiltersWrongManufacturer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != "not_found" {
+	if result.Status != "not_found" ||
+		result.IssueCode != "MANUFACTURER_MISMATCH" ||
+		!strings.Contains(result.IssueMessage, `"NXP Semiconductors"`) {
 		t.Fatalf("unexpected result: %#v", result)
 	}
 }

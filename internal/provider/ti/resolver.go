@@ -63,7 +63,11 @@ func (resolver *Resolver) Lookup(
 	if !related {
 		result.Status = "not_found"
 		result.IssueCode = "PART_NUMBER_MISMATCH"
-		result.IssueMessage = "TI Store returned an unrelated product identifier"
+		if identifier := firstNonEmpty(product.TIPartNumber, product.GenericPartNumber); identifier != "" {
+			result.IssueMessage = fmt.Sprintf("TI Store returned an unrelated product identifier: %q", identifier)
+		} else {
+			result.IssueMessage = "TI Store returned an unrelated product identifier"
+		}
 		return result, nil
 	}
 

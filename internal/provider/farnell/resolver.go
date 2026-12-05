@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/jihlenburg/bom-builder/internal/manufacturer"
 	"github.com/jihlenburg/bom-builder/internal/money"
 	"github.com/jihlenburg/bom-builder/internal/procurement"
 )
@@ -62,6 +64,12 @@ func (resolver *Resolver) Lookup(
 	}
 	broadCandidates := filterCandidates(broadProducts, demand, false)
 	if len(broadCandidates) == 0 {
+		if makers := mismatchedManufacturers(exactProducts, broadProducts, demand); len(makers) > 0 {
+			result.Status = "not_found"
+			result.IssueCode = "MANUFACTURER_MISMATCH"
+			result.IssueMessage = "Farnell returned a different manufacturer: " + strings.Join(makers, ", ")
+			return result, nil
+		}
 		result.Status = "not_found"
 		result.IssueCode = "PART_NOT_FOUND"
 		result.IssueMessage = "Farnell returned no manufacturer-compatible candidate"
@@ -196,7 +204,7 @@ func filterCandidates(products []Product, demand procurement.Demand, exact bool)
 	for _, product := range products {
 		candidate := normalizePartNumber(product.TranslatedManufacturerPartNumber)
 		if query == "" || candidate == "" ||
-			!manufacturersMatch(demand.Manufacturer, productManufacturer(product)) ||
+			!manufacturer.Match(demand.Manufacturer, productManufacturer(product)) ||
 			isNonComponent(product) {
 			continue
 		}
@@ -371,97 +379,45 @@ func plausiblyRelated(query, candidate string) bool {
 	return shared >= minimum && shared*10 >= min(len(query), len(candidate))*6
 }
 
-func manufacturersMatch(input, candidate string) bool {
-	left := canonicalManufacturer(input)
-	right := canonicalManufacturer(candidate)
-	if left == "" || right == "" {
-		return false
+func mismatchedManufacturers(exactProducts, broadProducts []Product, demand procurement.Demand) []string {
+	if makers := collectMismatchedManufacturers(exactProducts, demand, true); len(makers) > 0 {
+		return makers
 	}
-	if left == right {
-		return true
-	}
-	return len(left) >= 4 && strings.Contains(right, left) ||
-		len(right) >= 4 && strings.Contains(left, right)
+	return collectMismatchedManufacturers(broadProducts, demand, false)
 }
 
-// foldDiacritics maps common Latin letters with diacritics to their
-// ASCII base form. The element14 catalog indexes manufacturers in ASCII
-// ("Wurth Elektronik"); a correctly spelled BOM ("Würth Elektronik")
-// must still match.
-func foldDiacritics(text string) string {
-	fold := map[rune]string{
-		'ä': "a", 'ö': "o", 'ü': "u", 'Ä': "A", 'Ö': "O", 'Ü': "U",
-		'ß': "ss",
-		'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'å': "a",
-		'À': "A", 'Á': "A", 'Â': "A", 'Ã': "A", 'Å': "A",
-		'è': "e", 'é': "e", 'ê': "e", 'ë': "e",
-		'È': "E", 'É': "E", 'Ê': "E", 'Ë': "E",
-		'ì': "i", 'í': "i", 'î': "i", 'ï': "i",
-		'Ì': "I", 'Í': "I", 'Î': "I", 'Ï': "I",
-		'ò': "o", 'ó': "o", 'ô': "o", 'õ': "o", 'ø': "o",
-		'Ò': "O", 'Ó': "O", 'Ô': "O", 'Õ': "O", 'Ø': "O",
-		'ù': "u", 'ú': "u", 'û': "u",
-		'Ù': "U", 'Ú': "U", 'Û': "U",
-		'ñ': "n", 'Ñ': "N", 'ç': "c", 'Ç': "C",
-		'ý': "y", 'Ý': "Y", 'æ': "ae", 'Æ': "AE",
-		'š': "s", 'Š': "S", 'ž': "z", 'Ž': "Z",
-		'č': "c", 'Č': "C", 'ć': "c", 'Ć': "C",
-		'ł': "l", 'Ł': "L", 'đ': "d", 'Đ': "D",
+func collectMismatchedManufacturers(products []Product, demand procurement.Demand, exact bool) []string {
+	query := normalizePartNumber(demand.PartNumber)
+	if query == "" {
+		return nil
 	}
-	var out strings.Builder
-	for _, character := range text {
-		if replacement, exists := fold[character]; exists {
-			out.WriteString(replacement)
+	seen := map[string]struct{}{}
+	var makers []string
+	for _, product := range products {
+		candidate := normalizePartNumber(product.TranslatedManufacturerPartNumber)
+		if candidate == "" || isNonComponent(product) {
 			continue
 		}
-		out.WriteRune(character)
-	}
-	return out.String()
-}
-
-func canonicalManufacturer(manufacturer string) string {
-	var words []string
-	var current strings.Builder
-	flush := func() {
-		if current.Len() == 0 {
-			return
+		if exact {
+			if query != candidate {
+				continue
+			}
+		} else if !plausiblyRelated(query, candidate) {
+			continue
 		}
-		word := current.String()
-		current.Reset()
-		switch word {
-		case "inc", "incorporated", "corp", "corporation", "company", "co",
-			"ltd", "limited", "technologies", "technology", "semiconductor",
-			"semiconductors", "electronics", "electronic", "elektronik":
-			return
+		actual := productManufacturer(product)
+		if manufacturer.Match(demand.Manufacturer, actual) {
+			continue
 		}
-		words = append(words, word)
-	}
-	for _, character := range strings.ToLower(foldDiacritics(manufacturer)) {
-		if unicode.IsLetter(character) || unicode.IsDigit(character) {
-			current.WriteRune(character)
-		} else {
-			flush()
+		if actual == "" {
+			actual = "(unknown)"
+		}
+		if _, exists := seen[actual]; !exists {
+			seen[actual] = struct{}{}
+			makers = append(makers, fmt.Sprintf("%q", actual))
 		}
 	}
-	flush()
-	normalized := strings.Join(words, " ")
-	aliases := map[string]string{
-		"ti":                     "texas instruments",
-		"nxp usa":                "nxp",
-		"onsemi":                 "on",
-		"on":                     "on",
-		"adi":                    "analog devices",
-		"maxim integrated":       "analog devices",
-		"st":                     "stmicroelectronics",
-		"vishay general":         "vishay",
-		"vishay intertechnology": "vishay",
-		"vishay dale":            "vishay",
-		"vishay beyschlag":       "vishay",
-	}
-	if alias, exists := aliases[normalized]; exists {
-		return alias
-	}
-	return normalized
+	return makers
 }
 
 func isNonComponent(product Product) bool {

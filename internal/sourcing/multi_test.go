@@ -271,6 +271,130 @@ func TestMultiResolverKeepsHealthyProviderWhenAnotherDegrades(t *testing.T) {
 	}
 }
 
+func TestMultiResolverFallbackRetainsRejectedProviderMatches(t *testing.T) {
+	t.Parallel()
+	demand := procurement.Demand{
+		PartNumber: "MFS2323BMBCAEP", Manufacturer: "NXP", RequiredQuantity: 100,
+	}
+	shortage := procurement.SourcedPart{
+		Demand:       demand,
+		Status:       "shortage",
+		IssueCode:    "INSUFFICIENT_STOCK",
+		IssueMessage: "Mouser stock cannot cover the required quantity",
+	}
+	mismatch := procurement.SourcedPart{
+		Demand:       demand,
+		Status:       "not_found",
+		IssueCode:    "MANUFACTURER_MISMATCH",
+		IssueMessage: `Digi-Key returned a different manufacturer: "NXP USA Inc."`,
+	}
+	resolver, err := NewMultiResolver([]ProviderResolver{
+		{Name: "mouser", Resolver: fixedResolver{part: shortage}},
+		{Name: "digikey", Resolver: fixedResolver{part: mismatch}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := resolver.Lookup(context.Background(), demand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != "shortage" || result.IssueCode != "INSUFFICIENT_STOCK" {
+		t.Fatalf("unexpected status or code: %#v", result)
+	}
+	want := `digikey: MANUFACTURER_MISMATCH: Digi-Key returned a different manufacturer: "NXP USA Inc."`
+	if !strings.Contains(result.IssueMessage, want) {
+		t.Fatalf("IssueMessage = %q, missing %q", result.IssueMessage, want)
+	}
+}
+
+func TestMultiResolverPricedReportsRejectedMatchesWithoutChangingExitCode(t *testing.T) {
+	t.Parallel()
+	demand := procurement.Demand{
+		PartNumber: "MFS2323BMBCAEP", Manufacturer: "NXP", RequiredQuantity: 100,
+	}
+	priced := pricedProviderPart(t, demand, "mouser", "10.00", "EUR")
+	mismatch := procurement.SourcedPart{
+		Demand:       demand,
+		Status:       "not_found",
+		IssueCode:    "MANUFACTURER_MISMATCH",
+		IssueMessage: `Digi-Key returned a different manufacturer: "Other Corp"`,
+	}
+	resolver, err := NewMultiResolver([]ProviderResolver{
+		{Name: "mouser", Resolver: fixedResolver{part: priced}},
+		{Name: "digikey", Resolver: fixedResolver{part: mismatch}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourced, err := resolver.Lookup(context.Background(), demand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sourced.Status != "priced" || sourced.Offer == nil ||
+		sourced.Offer.Provider != "mouser" ||
+		sourced.Offer.SelectedPlan == nil {
+		t.Fatalf("selected offer changed: %#v", sourced)
+	}
+	if sourced.IssueCode != "PROVIDER_MATCH_REJECTED" {
+		t.Fatalf("IssueCode = %q, want PROVIDER_MATCH_REJECTED", sourced.IssueCode)
+	}
+	want := `digikey: MANUFACTURER_MISMATCH: Digi-Key returned a different manufacturer: "Other Corp"`
+	if sourced.IssueMessage != want {
+		t.Fatalf("IssueMessage = %q, want %q", sourced.IssueMessage, want)
+	}
+
+	outcome := Source(context.Background(), resolver, []procurement.Demand{demand}, 1)
+	if outcome.ExitCode != 0 || outcome.Status != "complete" ||
+		outcome.Summary.PricedCount != 1 {
+		t.Fatalf("rejected match changed sourcing exit code or status: %#v", outcome)
+	}
+	if len(outcome.Warnings) != 1 ||
+		outcome.Warnings[0].Code != "PROVIDER_MATCH_REJECTED" {
+		t.Fatalf("expected PROVIDER_MATCH_REJECTED warning, got %#v", outcome.Warnings)
+	}
+}
+
+func TestMultiResolverAppendsRejectedMatchesAfterDegradedErrorAndDoesNotDuplicateSelectedMismatch(t *testing.T) {
+	t.Parallel()
+	demand := procurement.Demand{PartNumber: "A", Manufacturer: "NXP", RequiredQuantity: 10}
+	priced := pricedProviderPart(t, demand, "mouser", "10.00", "EUR")
+	partMismatch := procurement.SourcedPart{
+		Demand:       demand,
+		Status:       "not_found",
+		IssueCode:    "PART_NUMBER_MISMATCH",
+		IssueMessage: `TI Store returned an unrelated product identifier: "OTHER-1"`,
+	}
+	resolver, _ := NewMultiResolver([]ProviderResolver{
+		{Name: "mouser", Resolver: fixedResolver{part: priced}},
+		{Name: "farnell", Resolver: fixedResolver{err: errors.New("gateway timeout")}},
+		{Name: "ti", Resolver: fixedResolver{part: partMismatch}},
+	})
+	result, err := resolver.Lookup(context.Background(), demand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IssueCode != "PROVIDER_DEGRADED" {
+		t.Fatalf("IssueCode = %q, want PROVIDER_DEGRADED", result.IssueCode)
+	}
+	want := `farnell: gateway timeout; ti: PART_NUMBER_MISMATCH: TI Store returned an unrelated product identifier: "OTHER-1"`
+	if result.IssueMessage != want {
+		t.Fatalf("IssueMessage = %q, want %q", result.IssueMessage, want)
+	}
+
+	solo, _ := NewMultiResolver([]ProviderResolver{
+		{Name: "ti", Resolver: fixedResolver{part: partMismatch}},
+	})
+	soloResult, err := solo.Lookup(context.Background(), demand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if soloResult.IssueCode != "PART_NUMBER_MISMATCH" ||
+		soloResult.IssueMessage != partMismatch.IssueMessage {
+		t.Fatalf("selected mismatch was duplicated: %#v", soloResult)
+	}
+}
+
 func TestMultiResolverRejectsInvalidPricedProviderContract(t *testing.T) {
 	t.Parallel()
 	resolver, err := NewMultiResolver([]ProviderResolver{{

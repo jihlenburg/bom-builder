@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jihlenburg/bom-builder/internal/manufacturer"
 	"github.com/jihlenburg/bom-builder/internal/money"
 	"github.com/jihlenburg/bom-builder/internal/procurement"
 )
@@ -50,10 +51,14 @@ func (resolver *Resolver) Lookup(
 		}
 		return result, err
 	}
-	if !manufacturersMatch(demand.Manufacturer, pricing.ManufacturerName) {
+	if !manufacturer.Match(demand.Manufacturer, pricing.ManufacturerName) {
 		result.Status = "not_found"
 		result.IssueCode = "MANUFACTURER_MISMATCH"
-		result.IssueMessage = "Digi-Key returned a different manufacturer"
+		if maker := strings.TrimSpace(pricing.ManufacturerName); maker != "" {
+			result.IssueMessage = fmt.Sprintf("Digi-Key returned a different manufacturer: %q", maker)
+		} else {
+			result.IssueMessage = "Digi-Key returned a different manufacturer"
+		}
 		return result, nil
 	}
 
@@ -63,7 +68,11 @@ func (resolver *Resolver) Lookup(
 	if !exact && !plausiblyRelated(query, returned) {
 		result.Status = "not_found"
 		result.IssueCode = "PART_NUMBER_MISMATCH"
-		result.IssueMessage = "Digi-Key returned an unrelated manufacturer part number"
+		if mpn := strings.TrimSpace(pricing.ManufacturerPartNumber); mpn != "" {
+			result.IssueMessage = fmt.Sprintf("Digi-Key returned an unrelated manufacturer part number: %q", mpn)
+		} else {
+			result.IssueMessage = "Digi-Key returned an unrelated manufacturer part number"
+		}
 		return result, nil
 	}
 
@@ -388,58 +397,6 @@ func availabilityText(value *int) string {
 		return ""
 	}
 	return strconv.Itoa(*value) + " available"
-}
-
-func manufacturersMatch(input, candidate string) bool {
-	left, right := normalizeManufacturer(input), normalizeManufacturer(candidate)
-	if left == "" || right == "" {
-		return false
-	}
-	if left == right {
-		return true
-	}
-	return len(left) >= 4 && strings.Contains(right, left) ||
-		len(right) >= 4 && strings.Contains(left, right)
-}
-
-func normalizeManufacturer(value string) string {
-	var words []string
-	var current strings.Builder
-	flush := func() {
-		if current.Len() == 0 {
-			return
-		}
-		word := current.String()
-		current.Reset()
-		switch word {
-		case "inc", "incorporated", "corp", "corporation", "company", "co",
-			"ltd", "limited", "technologies", "technology", "semiconductor",
-			"semiconductors", "electronics", "electronic", "components":
-			return
-		}
-		words = append(words, word)
-	}
-	for _, character := range strings.ToLower(value) {
-		if unicode.IsLetter(character) || unicode.IsDigit(character) {
-			current.WriteRune(character)
-		} else {
-			flush()
-		}
-	}
-	flush()
-	normalized := strings.Join(words, " ")
-	aliases := map[string]string{
-		"ti":               "texas instruments",
-		"onsemi":           "on",
-		"on":               "on",
-		"adi":              "analog devices",
-		"maxim integrated": "analog devices",
-		"st":               "stmicroelectronics",
-	}
-	if alias, exists := aliases[normalized]; exists {
-		return alias
-	}
-	return normalized
 }
 
 func normalizePartNumber(value string) string {

@@ -69,5 +69,9 @@
 - [x] Remediate the August code review: allowlist checkout-local `.env`
       capabilities, reject non-positive provider prices, keep Digi-Key stock
       blockers ahead of review state, and make FX line/summary failures agree
+- [x] Unify Mouser, Digi-Key, and Farnell manufacturer matching in
+      `internal/manufacturer` (whole-word 3-character rule, expanded aliases,
+      returned catalog names in mismatch messages) and surface non-selected
+      provider match rejections in `MultiResolver`
 - [ ] Live-verify the Farnell adapter after element14 activates the
       partner API key

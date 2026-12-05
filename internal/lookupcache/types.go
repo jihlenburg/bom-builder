@@ -86,22 +86,24 @@ func DefaultPath() (string, error) {
 func AdapterVersion(provider string) string {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "mouser":
-		// v2: search moved from the partnumberandmanufacturer endpoint to
-		// the plain partnumber endpoint; the manufacturer filter is local
-		// only. v1 entries can carry false not_found for parts whose own
-		// catalog manufacturer name that endpoint refused (2026-08-13).
-		return "mouser-normalized-v2"
+		// v3: matching semantics changed to the shared whole-word and alias
+		// matcher; v2 entries can carry false not_found or
+		// MANUFACTURER_MISMATCH (2026-12-05).
+		return "mouser-normalized-v3"
 	case "digikey":
-		// v2: stock now sourced from ProductDetails variations instead
-		// of the pricing endpoint's unpopulated QuantityAvailable —
-		// v1 entries carry wrong zero availability (2026-07-30).
-		return "digikey-normalized-v2"
+		// v3: matching semantics changed to the shared whole-word and alias
+		// matcher; v2 entries can carry false MANUFACTURER_MISMATCH
+		// (2026-12-05).
+		return "digikey-normalized-v3"
 	case "ti":
 		return "ti-normalized-v1"
 	case "microchip":
 		return "microchip-normalized-v1"
 	case "farnell":
-		return "farnell-normalized-v1"
+		// v2: matching semantics changed to the shared whole-word and alias
+		// matcher; v1 entries can carry false not_found or
+		// MANUFACTURER_MISMATCH (2026-12-05).
+		return "farnell-normalized-v2"
 	case "jlcpcb":
 		return "jlcpcb-normalized-v1"
 	default:

@@ -226,11 +226,23 @@ func writePricingResponse(
 	writer http.ResponseWriter,
 	manufacturerPartNumber string,
 ) {
+	writePricingResponseForManufacturer(
+		writer,
+		manufacturerPartNumber,
+		"Panasonic Electronic Components",
+	)
+}
+
+func writePricingResponseForManufacturer(
+	writer http.ResponseWriter,
+	manufacturerPartNumber string,
+	manufacturerName string,
+) {
 	fmt.Fprintf(writer, `{
 		"RequestedProduct":"P5555-ND",
 		"RequestedQuantity":100,
 		"ManufacturerPartNumber":%q,
-		"Manufacturer":{"Name":"Panasonic Electronic Components"},
+		"Manufacturer":{"Name":%q},
 		"ProductUrl":"https://digikey.test/base-product",
 		"SettingsUsed":{"SearchLocaleUsed":{"Currency":"EUR"}},
 		"MyPricingOptions":[],
@@ -248,7 +260,7 @@ func writePricingResponse(
 				"PackageType":{"Name":"Bulk"}
 			}]
 		}]
-	}`, manufacturerPartNumber)
+	}`, manufacturerPartNumber, manufacturerName)
 }
 
 func TestPricingResponseUsesJSONNumbers(t *testing.T) {

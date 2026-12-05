@@ -17,6 +17,8 @@ mode and a local web UI over the same engine.
 - `internal/money/` owns exact fixed-point decimal arithmetic.
 - `internal/fx/` owns dated ECB reference quotes and exact currency
   conversion (one half-to-even rounding, explicit failures).
+- `internal/manufacturer/` owns shared manufacturer canonicalization,
+  diacritic folding, and whole-word matching for distributor adapters.
 - `internal/procurement/` owns normalized offer types and the purchase-plan
   optimizer.
 - `internal/provider/` owns the provider registry, discovery, health checks,

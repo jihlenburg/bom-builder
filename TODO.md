@@ -120,6 +120,14 @@ completed work is recorded in `TASKS.md` and `LOGBOOK.md`.
       `applyStock`); unknown variations report `stock_unknown`, never
       zero. Cache adapter version bumped to `digikey-normalized-v2`.
       Reference part TCAN1473CDRQ1 now returns priced / 2,940 available.
+- [x] BUG FIXED 2026-12-05 (see LOGBOOK): unified Mouser, Digi-Key, and
+      Farnell manufacturer matching in `internal/manufacturer` (whole-word
+      matching with a 3-character floor, diacritic folding, union alias table
+      plus `TE`), named the catalog maker in mismatch messages, surfaced
+      non-selected `MANUFACTURER_MISMATCH` and `PART_NUMBER_MISMATCH` results
+      in `MultiResolver` (`PROVIDER_MATCH_REJECTED` when priced), and bumped
+      cache adapter versions to `mouser-normalized-v3`,
+      `digikey-normalized-v3`, and `farnell-normalized-v2`.
 - [x] Mouser key rotation, exact lookup, bounded candidate search, stock,
       pricing, datasheet links, and product links
 - [x] Digi-Key OAuth, locale/account pricing, stock, composite SKU plans, and

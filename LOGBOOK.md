@@ -1,5 +1,39 @@
 # Logbook
 
+## 2026-12-05 (Shared manufacturer matcher and visible rejected matches)
+
+- **Defect.** `bom-builder lookup MFS2323BMBCAEP --manufacturer NXP --providers mouser,digikey`
+  reported a shortage while Digi-Key held 260 pieces in stock. Two independent
+  gaps hid the stock. First, Mouser, Farnell, and Digi-Key each carried a
+  private manufacturer matcher; Digi-Key's older copy lacked `"nxp usa": "nxp"`,
+  Vishay division aliases, diacritic folding, and `"elektronik"`, and all three
+  used a 4-character substring floor that rejected 3-letter makers (`NXP`,
+  `KOA`, `JST`, `AVX`) against longer catalog names. Second,
+  `MultiResolver.Lookup` kept only the selected fallback's issue, so Digi-Key's
+  `MANUFACTURER_MISMATCH` disappeared from the output.
+- **Fix.** Extracted `internal/manufacturer` (`Canonical`, `Match`,
+  `FoldDiacritics`) and deleted the private copies in Mouser, Digi-Key, and
+  Farnell (`mouserManufacturerName` stays in the Mouser adapter on top of
+  `manufacturer.Canonical` and `manufacturer.FoldDiacritics`; TI and Microchip
+  `supportsManufacturer` gates stay unchanged). Canonicalization folds Latin
+  diacritics, drops Mouser's corporate stop words, and applies the union of the
+  three alias tables plus `"te": "te connectivity"`. Matching accepts equal
+  canonical names or a contiguous whole-word run when the shorter canonical
+  name has at least 3 characters; 1- and 2-character names match longer names
+  only through explicit aliases.
+- **Visible rejections.** Adapter mismatch messages now name what the catalog
+  returned (for example `Digi-Key returned a different manufacturer: "NXP USA Inc."`),
+  and Mouser and Farnell emit `MANUFACTURER_MISMATCH` when MPN-matching
+  candidates were filtered out solely by manufacturer. `MultiResolver.Lookup`
+  retains non-selected `MANUFACTURER_MISMATCH` and `PART_NUMBER_MISMATCH`
+  results as `provider: CODE: message`, setting `PROVIDER_MATCH_REJECTED` on
+  priced lines when no other issue code is present without changing status, the
+  selected offer, or the process exit code.
+- **Cache.** Bumped `AdapterVersion` to `mouser-normalized-v3`,
+  `digikey-normalized-v3`, and `farnell-normalized-v2` so cached entries from
+  the old matchers cannot serve stale `not_found` or `MANUFACTURER_MISMATCH`
+  verdicts.
+
 ## 2026-10-21 (JLCPCB assembly-library source)
 
 - Added the native JLCPCB Parts API provider, selected explicitly with

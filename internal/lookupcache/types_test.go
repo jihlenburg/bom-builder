@@ -5,10 +5,17 @@ package lookupcache
 
 import "testing"
 
-func TestDigiKeyAdapterVersionExcludesLegacyZeroStockEntries(t *testing.T) {
+func TestAdapterVersionsReflectSharedManufacturerMatcher(t *testing.T) {
 	t.Parallel()
-	if version := AdapterVersion("digikey"); version != "digikey-normalized-v2" {
-		t.Fatalf("Digi-Key adapter version = %q, want zero-stock-safe v2", version)
+	expected := map[string]string{
+		"mouser":  "mouser-normalized-v3",
+		"digikey": "digikey-normalized-v3",
+		"farnell": "farnell-normalized-v2",
+	}
+	for provider, want := range expected {
+		if got := AdapterVersion(provider); got != want {
+			t.Errorf("AdapterVersion(%q) = %q, want %q", provider, got, want)
+		}
 	}
 }
 

@@ -3,7 +3,11 @@
 
 package mouser
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jihlenburg/bom-builder/internal/manufacturer"
+)
 
 // 2026-08-05: "Würth Elektronik" (correct German spelling) must match
 // Mouser's ASCII catalog name "Wurth Elektronik": the umlaut form
@@ -18,11 +22,11 @@ func TestManufacturersMatchFoldsDiacritics(t *testing.T) {
 		{"TDK", "TDK"},
 	}
 	for _, pair := range cases {
-		if !manufacturersMatch(pair[0], pair[1]) {
+		if !manufacturer.Match(pair[0], pair[1]) {
 			t.Fatalf("no match: %q vs %q", pair[0], pair[1])
 		}
 	}
-	if manufacturersMatch("Würth Elektronik", "Panasonic") {
+	if manufacturer.Match("Würth Elektronik", "Panasonic") {
 		t.Fatal("folded matching became too permissive")
 	}
 }
