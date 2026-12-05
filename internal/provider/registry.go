@@ -33,14 +33,17 @@ type Runtime struct {
 // ADDING OR REMOVING A PROVIDER — the complete checklist:
 //  1. The adapter package under internal/provider/<name>/ and its entry in
 //     definitions() below (construction, capability, live check).
-//  2. providerErrorCode in health.go (typed error kind mapping).
-//  3. lookupcache.AdapterVersion and lookupcache.ProviderContextHash
+//  2. Manufacturer filtering through internal/manufacturer.Match, never a
+//     private copy. A part number found under another maker returns
+//     MANUFACTURER_MISMATCH and names the maker the catalog returned.
+//  3. providerErrorCode in health.go (typed error kind mapping).
+//  4. lookupcache.AdapterVersion and lookupcache.ProviderContextHash
 //     (cache identity: version string and non-secret context values).
-//  4. Credentials/preferences in the internal/config dotenv allowlist and
+//  5. Credentials/preferences in the internal/config dotenv allowlist and
 //     the .env.example entries. Endpoint overrides remain process-only.
-//  5. Schema enums: providers/output/cache (and resolutions, where REMOVED
+//  6. Schema enums: providers/output/cache (and resolutions, where REMOVED
 //     providers stay listed so durable stored data keeps decoding).
-//  6. Help text, README, and the interactive/web provider placeholders.
+//  7. Help text, README, and the interactive/web provider placeholders.
 type Definition struct {
 	Name string
 	// Kind is distributor, manufacturer, or service.

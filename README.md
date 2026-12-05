@@ -25,6 +25,8 @@ Latest release: `v3.0.1`
 - Explicit JLCPCB assembly-library sourcing and catalog sync, with C-codes,
   stock, library type, and review-required component-cost estimates
   (approved Parts API credentials required; live verification pending)
+- One manufacturer matcher for every distributor; a rejected match names the
+  maker the catalog returned
 - Datasheet and product links, with verified HTTPS-only PDF downloads
 - Stock-aware resistor, capacitor, and inductor alternatives with a
   field-by-field compatibility matrix
@@ -184,7 +186,12 @@ explicit aliases. When a non-selected provider rejects a hit with
 `MANUFACTURER_MISMATCH` or `PART_NUMBER_MISMATCH`, `MultiResolver` keeps that
 rejection in `issue_message` (`provider: CODE: message`) and marks priced lines
 with `PROVIDER_MATCH_REJECTED` as a warning without changing the selected offer
-or exit code `0`.
+or exit code `0`. The two codes mean different things since 2026-12-05:
+`MANUFACTURER_MISMATCH` says the provider found the part number under another
+maker and names that maker; `PART_NOT_FOUND` says the part number itself was
+not found. Before that date Mouser and Farnell reported both cases as
+`PART_NOT_FOUND`. The release also moved the cache adapter versions (Mouser v3,
+Digi-Key v3, Farnell v2), so lookups cached by the old matchers are not reused.
 
 ## Currency conversion
 

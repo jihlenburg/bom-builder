@@ -143,6 +143,17 @@ comma-separated list, or exclusions against the automatic set:
 "--providers -ti" and "--providers auto,-ti" both mean "auto without TI".
 Exclusions cannot be combined with explicit names.
 
+--manufacturer is compared with each catalog's maker name locally. Case,
+diacritics and corporate suffixes (Inc., Corporation, Semiconductors) do
+not count. A name of three or more characters also matches as whole words
+inside a longer catalog name: "NXP" matches "NXP USA Inc.", "KOA" matches
+"KOA Speer Electronics, Inc.". TI, ST, ON and TE match through aliases only.
+A provider that finds the part number under another maker reports
+MANUFACTURER_MISMATCH with the maker it returned; PART_NOT_FOUND means the
+part number itself was not found. Rejections by providers that were not
+selected stay in issue_message, and a priced line with such a rejection
+carries the warning PROVIDER_MATCH_REJECTED. The exit code does not change.
+
 When the approved-resolutions database exists, a demand with an active
 resolution is sourced as its approved replacement and the result carries
 the approval's identity in parts[].resolution. --ignore-resolutions skips

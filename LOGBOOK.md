@@ -33,6 +33,20 @@
   `digikey-normalized-v3`, and `farnell-normalized-v2` so cached entries from
   the old matchers cannot serve stale `not_found` or `MANUFACTURER_MISMATCH`
   verdicts.
+- **Decision.** JI accepted the issue-code change for Mouser and Farnell
+  (`PART_NOT_FOUND` to `MANUFACTURER_MISMATCH` when only the maker was
+  rejected) on 2026-12-05, because a script can now tell an unknown part
+  number from a filtered maker.
+- **Verification.** `make check` exited 0 (implementer and an independent
+  rerun by the reviewing session). Live lookups with the new binary, cache
+  misses throughout: `MFS2323BMBCAEP --manufacturer NXP` lists Digi-Key with
+  260 pieces; `SG73P2ETTD1001F --manufacturer KOA` matches Digi-Key's
+  "KOA Speer Electronics, Inc."; `MFS2323BMBCAEP --manufacturer Nexperia`
+  returns `MANUFACTURER_MISMATCH` and names "NXP Semiconductors" and
+  "NXP USA Inc.". The `lookup` help text and the add-a-provider checklist in
+  `internal/provider/registry.go` describe the shared matcher.
+- **Process.** Implemented by agy (Gemini 4 Carbon High) from a written
+  handoff, tests first; reviewed by the GW300 lead session (Claude).
 
 ## 2026-10-21 (JLCPCB assembly-library source)
 
